@@ -5,6 +5,7 @@ from .models import Course, Lesson
 from .paginators import MaterialsPagination
 from .permissions import IsModer, IsNotModer, IsOwner
 from .serializers import CourseDetailSerializer, CourseSerializer, LessonSerializer
+from .tasks import send_course_update_email
 
 
 class CourseViewSet(viewsets.ModelViewSet):
@@ -39,6 +40,12 @@ class CourseViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
+
+    def perform_update(self, serializer):
+        course = serializer.save()
+        send_course_update_email.delay(course.id)
+
+
 
 
 class LessonViewSet(viewsets.ModelViewSet):
