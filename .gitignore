@@ -3,3 +3,6 @@
 /src
 __pycache__/
 *.py[cod]
+celerybeat-schedule*
+.coverage
+htmlcov/

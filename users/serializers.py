@@ -1,4 +1,5 @@
 from django.contrib.auth import authenticate
+from django.contrib.auth.models import update_last_login
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
@@ -8,8 +9,33 @@ from .models import Payment, User
 class PaymentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Payment
-        fields = ('id', 'user', 'payment_date', 'paid_course', 'paid_lesson', 'amount', 'payment_method')
-        read_only_fields = ('user', 'payment_date')
+        fields = ('id', 
+                  'user',
+                  'payment_date',
+                  'paid_course',
+                  'paid_lesson',
+                  'amount',
+                  'payment_method',
+                  'stripe_product_id',
+                  'stripe_price_id',
+                  'stripe_session_id',
+                  'payment_url',
+                ) 
+        read_only_fields = (
+                'user',
+                'payment_date',
+                'stripe_product_id',
+                'stripe_price_id',
+                'stripe_session_id',
+                'payment_url',
+                )
+
+    def validate_amount(self, value):
+        if value <= 0:
+            raise serializers.ValidationError(
+                "Сумма платежа должна быть больше нуля."
+            )
+        return value
 
     def validate(self, data):
         paid_course = data.get('paid_course', getattr(self.instance, 'paid_course', None))
@@ -57,4 +83,14 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
             'refresh': str(refresh),
             'access': str(refresh.access_token),
         }
+        update_last_login(None, user)
         return data
+
+class SubscriptionSerializer(serializers.Serializer):
+    course = serializers.IntegerField(min_value = 1)
+
+class SubscriptionResponseSerializer(serializers.Serializer):
+    message = serializers.CharField()
+
+class ErrorResponseSerializer(serializers.Serializer):
+    detail=serializers.CharField()
