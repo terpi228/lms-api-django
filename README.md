@@ -1,5 +1,32 @@
 # LMS (Learning Management System) - Django + DRF
 
+## Запуск через Docker Compose
+
+Установите Docker с Compose v2 и запустите Docker Engine. Выполняйте команды в корне проекта.
+
+1. Один раз скопируйте `.env.example` в `.env` командой `Copy-Item .env.example .env` в PowerShell или `cp .env.example .env` в Linux/macOS.
+2. Замените `SECRET_KEY` и `POSTGRES_PASSWORD` разными случайными строками. Для каждой можно выполнить `python -c "import secrets; print(secrets.token_hex(32))"`. Оставьте адреса `db` и `redis` из шаблона. Файл `.env` остаётся локальным.
+3. Соберите и запустите приложение одной командой.
+
+```bash
+docker compose up -d --build
+```
+
+Django ждёт готовности PostgreSQL и Redis, применяет миграции и запускает сервер разработки. После открытия порта Django стартуют обработчик задач Celery и планировщик Beat. В этой ветке периодические задачи не заданы.
+
+Проверьте [список курсов](http://127.0.0.1:8000/api/courses/) и [уроки](http://127.0.0.1:8000/api/lessons/). Для входа в [админку](http://127.0.0.1:8000/admin/) создайте суперпользователя. Если порт занят, измените `WEB_PORT` и используйте его в ссылках.
+
+```bash
+docker compose ps
+docker compose exec web python manage.py createsuperuser
+docker compose exec worker celery -A config inspect ping
+docker compose logs -f web worker beat
+docker compose down
+```
+
+Из просмотра логов можно выйти по Ctrl+C. Снаружи доступен только веб-сервер на локальном интерфейсе. PostgreSQL и Redis используют внутренние порты 5432 и 6379. Тома сохраняют базу, данные Redis и загрузки после остановки. Команда `docker compose down -v` удаляет эти данные. Пароль базы из шаблона применяется при первой инициализации тома.
+
+
 ## 📋 Описание проекта
 
 Полнофункциональная Learning Management System (LMS) на Django с Django REST Framework, включающая:
@@ -25,16 +52,7 @@
 - [x] Возможность частичного обновления профиля (PATCH запросы)
 
 ---
-
-## 📦 Установленные зависимости
-
-```
-Django==6.1
-djangorestframework==3.18.0
-Pillow==11.2.0
-psycopg2==2.9.10
-python-dotenv==1.0.1
-```
+Версии зависимостей указаны в [requirements.txt](requirements.txt).
 
 ---
 
@@ -98,7 +116,9 @@ class Lesson(models.Model):
 
 ---
 
-## 🚀 Быстрый старт
+## Локальный запуск без Docker
+
+Для SQLite задайте `USE_POSTGRES=False` в `.env`. Для отдельно установленного PostgreSQL оставьте `USE_POSTGRES=True`, задайте `POSTGRES_HOST=localhost` и укажите реквизиты своей базы в переменных `POSTGRES_*`. Для локального Redis используйте `CELERY_BROKER_URL=redis://localhost:6379/0`.
 
 ### 1. Установка зависимостей
 ```bash
@@ -115,9 +135,6 @@ pip install -r requirements.txt
 
 ### 2. Подготовка БД
 ```bash
-# Создание миграций
-python manage.py makemigrations
-
 # Применение миграций
 python manage.py migrate
 
@@ -228,34 +245,6 @@ curl http://localhost:8000/api/lessons/
 ```
 
 ---
-
-## ⚙️ Конфигурация базы данных
-
-### По умолчанию используется SQLite:
-```python
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
-}
-```
-
-### Для использования PostgreSQL:
-1. Добавьте в `.env` файл:
-```
-USE_POSTGRES=True
-DB_NAME=lms_db
-DB_USER=postgres
-DB_PASSWORD=ваш_пароль
-DB_HOST=localhost
-DB_PORT=5432
-```
-
-2. Убедитесь, что установлен `psycopg2`:
-```bash
-pip install psycopg2
-```
 
 ---
 
